@@ -1,0 +1,262 @@
+## Weston Tollette
+import sys
+import random
+from enum import Enum
+from collections import Counter
+
+## Body
+class Body(Enum):
+    Cranium  = 0 # Relates to amount of actions you can take
+    Torso    = 1
+    RightArm = 2 # Arms relate to chance to hit
+    LeftArm  = 3
+    RightLeg = 4 # Legs relate to chance to be hit
+    LeftLeg  = 5
+    
+
+BodyParts = ["Cranium","Torso","Right Arm","Left Arm","Right Leg","Left Leg"]
+
+######################################################### Class Fighter
+class Fighter:
+    def __init__(self):
+        # Instance variables, unique to each object
+        self.alive = True
+        self.attack = 20
+        self.choices = 2
+        self.action = [0, 0, 0, 0, 0]  # Actions, unique to each fighter
+        self.durability = [100, 100, 100, 100, 100, 100]  # Unique for each fighter
+        self.defence = [1, 10, 5, 5, 5, 5]  # Unique for each fighter
+        self.chanceToHit = [80, 100, 100, 100, 100, 100]  # Unique for each fighter
+        self.chanceToBeHit = [50, 50, 50, 50, 50, 50]  # Unique for each fighter
+        self.pronoun = "You"
+        self.pronounTwo = "Your"
+    
+    def OnHit(self, atk,part): 
+        damage = atk - self.defence[part]
+        self.durability[part] = self.durability[part] - 1    # increment that parts defence down
+        self.durability[part] = self.durability[part]-damage # Take Damage
+
+    def OnLegHit(self,atk): 
+        part = OutOfSix()
+        self.chanceToBeHit[part] = self.chanceToBeHit[part] + atk
+
+    def OnArmHit(self, atk):
+        part = OutOfSix()
+        self.chanceToHit[part] = self.chanceToHit[part] - atk/2
+    
+    def OnBlock(self,part):
+         self.chanceToBeHit[part] = self.chanceToBeHit[part] - 10
+    
+    def CraniumHit(self):
+        if(self.durability[0]<=0):
+            self.alive = False
+        elif(self.durability[0]<=50):
+            self.choices = 1;
+    
+    def TorsoHit(self):
+        if(self.defence[1] <= 0):
+            self.attack = 10
+
+    def CheckDurability(self):
+        injuries = 0
+        for x in self.durability:
+            if(x<=0):
+                injuries= injuries+1
+        if(injuries>=2):
+            self.alive=False
+######################################################### Out of Six
+def OutOfSix():
+    number = random.randrange(0,6) # rand rang is exclusive on the top range
+    mod = number % 7
+    return mod
+
+def OutOfTwelve():
+    number = random.randrange(0,12)
+    mod = number % 12
+    return mod + 1
+
+######################################################### TryHit
+def TryHit(player,enemy,part):
+    hit = False
+    roll = random.randrange(1,101)
+    dc = 100 - ((player.chanceToHit[part]/2) + (enemy.chanceToBeHit[part]/2))
+    if (roll>=dc):
+        hit = True
+    else:
+        print(f"{player.pronoun} Missed {enemy.pronounTwo} {BodyParts[part]}") 
+    return hit
+
+######################################################### List of Choices
+def ListChoices(player, enemy):
+    print("\n/////ATTACK THEIR//////////////////////////////////////////")
+    for body_part in Body:
+        index = body_part.value  
+        print(f"{index+1:02d}.  {body_part.name}  \t// Durability: {enemy.durability[index]}% // Chance To Hit: {(player.chanceToHit[index] / 2) + (enemy.chanceToBeHit[index] / 2)}%")
+    print("/////DEFEND YOUR///////////////////////////////////////////")
+    for body_part in Body:
+        index = body_part.value
+        print(f"{index+7:02d}.  {body_part.name}  \t// Durability: {player.durability[index]}% // Chance To Hit: {(enemy.chanceToHit[index] / 2) + (player.chanceToBeHit[index] / 2)}%")
+    print()
+
+#########################################################
+def PlayerChoice(choice,player: Fighter ,enemy: Fighter):
+    
+    atk = player.attack
+    if(choice <=5):
+        #choice = choice-1
+        if(TryHit(player,enemy,choice)):
+            enemy.OnHit(atk, choice)
+            match choice:
+                case 0: 
+                    enemy.CraniumHit()
+                    print(f"{player.pronoun} Hit {enemy.pronounTwo} Cranium")
+                case 1:
+                    enemy.TorsoHit()
+                    print(f"{player.pronoun} Hit {enemy.pronounTwo} Torso")
+                case 2:
+                    enemy.OnArmHit(atk)
+                    print(f"{player.pronoun} Hit {enemy.pronounTwo} Right Arm")
+                case 3:
+                    enemy.OnArmHit(atk)
+                    print(f"{player.pronoun} Hit {enemy.pronounTwo} Left Arm")
+                case 4:
+                    enemy.OnLegHit(atk)
+                    print(f"{player.pronoun} Hit {enemy.pronounTwo} Right Leg")
+                case 5:
+                    enemy.OnLegHit(atk)
+                    print(f"{player.pronoun} Hit {enemy.pronounTwo} Left Leg")
+                case _:
+                    print(f"Unknown Choice: {choice}")
+    elif(choice>5 and choice<12 ):
+        #choice = choice-1
+        choice = choice - 6
+        player.OnBlock(choice)
+        bodyPart = Body(choice)
+        print(f"{player.pronoun} Defended {player.pronounTwo} {bodyPart.name}")
+    else:
+        print(f"{player.pronounTwo} Attack Was Blocked")
+
+######################################################################Input Choices
+def PlayerInputChoice(player): ######################## Player Only
+    choice = input("Enter Your First Action: ")
+    if(player.choices >=2):
+        player.action[0]=int(choice)
+        choice = input("Enter Your Second Action: ")
+        player.action[1]=int(choice)
+    else:
+        player.action[0]=int(choice)
+        player.action[1]=int(choice)
+
+def CPUInputChoice(player,enemy): ############################## CPU ONLY
+    player.action[0] = OutOfTwelve();
+    player.action[1] = OutOfTwelve();
+    player.action[2] = OutOfTwelve();
+    if(player.choices >=2):
+        choice = OutOfSix()
+        player.action[3] = CPULessRandomChoice(player, enemy, choice)
+        choice = OutOfSix()
+        player.action[4] = CPULessRandomChoice(player, enemy, choice)
+    else:
+        choice = OutOfSix()
+        player.action[3] = CPULessRandomChoice(player, enemy, choice)
+        player.action[4] = CPULessRandomChoice(player, enemy, choice)
+        
+def CPULessRandomChoice(player, enemy, choice): ################# Less Random CPU Choice
+    result = 0
+    match choice:
+        case 0: 
+            result = min(player.durability) + 6
+        case 1:
+            result = max(player.chanceToBeHit) + 6 
+        case 2: 
+            result = 0 
+        case 3:
+            result = max(player.chanceToHit)
+        case 4: 
+            result = max(enemy.chanceToBeHit)
+        case 5:
+            result = 7
+    if result >=13:
+        result = result % 12
+            
+    return result+1
+
+def CPUChoicesMade(player): ##################################### Calculate CPU Choices made
+    counter = Counter(player.action)
+    twoMostCommon = counter.most_common(2)
+
+    firstList = twoMostCommon[0]
+    player.action[0] = firstList[0]
+
+    secondList = twoMostCommon[1]
+    player.action[1] = secondList[0]
+    
+    
+
+def BlockCatcher(player, enemy): ############################################## Block
+    for x in range(2):
+        if(player.action[x] == enemy.action[x]-6):
+            player.action[x] = 13
+        elif(player.action[x] == enemy.action[x+1]-6):
+            player.action[x] = 13
+
+def TakeAction(player,enemy):
+    
+    if(player.choices >=2):
+        PlayerChoice(player.action[0],player,enemy)
+        PlayerChoice(player.action[1],player,enemy)
+    else:
+        PlayerChoice(player.action[0],player,enemy)
+
+def WelcomMessage():
+    print("///////////////////////////////////////////////////////////////////////////////////////////////////")
+    print("Welcome To Sword Fight")
+    print("///////////////////////////////////////////////////////////////////////////////////////////////////")
+    print("Here you can either block or attack body parts. Lets start with some of the basics\n")
+    print("- You will start off with two attacks but if your cranium gets too rocked, you'll only get one.")
+    print("- Go for the legs to make the enemy off balence, making it easier to hit them.")
+    print("- Make sure to protect your arms, you need those well and sturdy to swing your sword true.")
+    print("- If you get hit in the torso too much you'll get the wind knocked out of ya, and you won't do as much damage")
+    print("- Watch out for your body durability, if two of those go to 0 or bellow you will die, " \
+            "same goes for if even just your cranium goes to 0")
+    print("(And remember all the same goes for your opponent)")
+    input("\nPress Enter When You Want To Continue! (be warned there will be a fair amount of numbers)")
+
+def main():
+    random.seed()
+    player = Fighter()
+    enemy = Fighter()
+    enemy.pronoun = "The Enemy"
+    enemy.pronounTwo = "Their"
+    WelcomMessage()
+    while(player.alive and enemy.alive):
+        ListChoices(player,enemy) # Set up the List
+
+        CPUInputChoice(enemy,player) # Enemy CPU makes their choices
+        CPUChoicesMade(enemy)
+
+        PlayerInputChoice(player) # Player makes their choices
+        print()
+
+        BlockCatcher(player,enemy) # checks if player action is blocked by cpu
+        BlockCatcher(enemy,player) # Vise Versa
+        
+        
+        TakeAction(player,enemy) # Execute Choices Made
+        TakeAction(enemy,player)
+
+        player.CheckDurability()
+        enemy.CheckDurability()
+
+        input("\nPress Enter to continue")
+        
+    if(player.alive):
+        print("Congrats You Won")
+    else:
+        print("Too bad, maybe next time")
+        
+    
+    
+
+
+main()
